@@ -18,9 +18,10 @@ type Config struct {
 	DBPath          string         // DB_PATH (padrão data/damas-tma.db)
 	StaticDir       string         // STATIC_DIR (padrão ../web)
 	Location        *time.Location // GAME_TZ (padrão America/Sao_Paulo)
-	InitDataTTL     time.Duration  // INITDATA_MAX_AGE (padrão 24h)
-	ClockDuration   time.Duration  // CLOCK_DURATION (padrão 2m30s por jogador)
-	DraftDuration   time.Duration  // DRAFT_DURATION (padrão 10s para escolha de buff)
+	InitDataTTL          time.Duration  // INITDATA_MAX_AGE (padrão 24h)
+	ClockDuration        time.Duration  // CLOCK_DURATION (padrão 4m por jogador no modo clássico)
+	DynamicClockDuration time.Duration  // DYNAMIC_CLOCK_DURATION (padrão 3m por jogador no modo dinâmico)
+	DraftDuration        time.Duration  // DRAFT_DURATION (padrão 10s para escolha de buff)
 	ReconnectWindow time.Duration  // RECONNECT_WINDOW (padrão 30s de tolerância de reconexão)
 	DefaultRuleset  string         // DEFAULT_RULESET (padrão brazilian; aceita brazilian|international)
 	DevMode         bool           // DEV_MODE (aceita usuário dev sem Telegram)
@@ -42,9 +43,10 @@ func Load() (*Config, error) {
 		DBPath:          env("DB_PATH", "data/damas-tma.db"),
 		StaticDir:       env("STATIC_DIR", "../web"),
 		Location:        loc,
-		InitDataTTL:     envDuration("INITDATA_MAX_AGE", 24*time.Hour),
-		ClockDuration:   envDuration("CLOCK_DURATION", 2*time.Minute+30*time.Second),
-		DraftDuration:   envDuration("DRAFT_DURATION", 10*time.Second),
+		InitDataTTL:          envDuration("INITDATA_MAX_AGE", 24*time.Hour),
+		ClockDuration:        envDuration("CLOCK_DURATION", 4*time.Minute),
+		DynamicClockDuration: envDuration("DYNAMIC_CLOCK_DURATION", 3*time.Minute),
+		DraftDuration:        envDuration("DRAFT_DURATION", 10*time.Second),
 		ReconnectWindow: envDuration("RECONNECT_WINDOW", 30*time.Second),
 		DefaultRuleset:  strings.ToLower(strings.TrimSpace(env("DEFAULT_RULESET", "brazilian"))),
 		DevMode:         os.Getenv("DEV_MODE") == "true",
@@ -59,6 +61,9 @@ func Load() (*Config, error) {
 	}
 	if cfg.ClockDuration <= 0 {
 		return nil, errors.New("CLOCK_DURATION deve ser positivo")
+	}
+	if cfg.DynamicClockDuration <= 0 {
+		return nil, errors.New("DYNAMIC_CLOCK_DURATION deve ser positivo")
 	}
 	if cfg.DraftDuration <= 0 {
 		return nil, errors.New("DRAFT_DURATION deve ser positivo")

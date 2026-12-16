@@ -117,6 +117,7 @@ func newRoomActor(
 		bCopy = &tmp
 		status = httpapi.RoomStatusPlaying
 	}
+	clockDur := mgr.clockDurationForMode(cfg.Mode)
 	return &roomActor{
 		mgr:        mgr,
 		code:       code,
@@ -128,8 +129,8 @@ func newRoomActor(
 		status:     status,
 		white:      &wCopy,
 		black:      bCopy,
-		whiteClock: mgr.opts.ClockDuration,
-		blackClock: mgr.opts.ClockDuration,
+		whiteClock: clockDur,
+		blackClock: clockDur,
 	}
 }
 
@@ -896,6 +897,7 @@ func (r *roomActor) buildRoomStatePayload(yourColor checkers.Color) httpapi.Room
 		Status:        r.status,
 		Mode:          r.cfg.Mode,
 		Ruleset:       r.cfg.Ruleset,
+		CaptureRule:   r.cfg.CaptureRule,
 		AllowHuffing:  r.cfg.AllowHuffing,
 		Players:       players,
 		YourColor:     yourColor,
@@ -922,6 +924,7 @@ func (r *roomActor) buildGameStatePayload() httpapi.GameStatePayload {
 	paused := r.status != httpapi.RoomStatusPlaying
 	return httpapi.GameStatePayload{
 		RoomCode:     r.code,
+		CaptureRule:  r.cfg.CaptureRule,
 		Snapshot:     r.engine.Snapshot(),
 		LastMove:     r.lastMove,
 		HuffedPiece:  r.huffedPiece,
@@ -1003,6 +1006,7 @@ func (r *roomActor) broadcastGameStateSnapshot(snap checkers.Snapshot, paused bo
 		Type: httpapi.MsgGameState,
 		Payload: httpapi.GameStatePayload{
 			RoomCode:     r.code,
+			CaptureRule:  r.cfg.CaptureRule,
 			Snapshot:     snap,
 			LastMove:     r.lastMove,
 			HuffedPiece:  r.huffedPiece,

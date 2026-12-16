@@ -26,8 +26,11 @@ func TestLoadDefaultsDevMode(t *testing.T) {
 	if cfg.StaticDir != "../web" {
 		t.Fatalf("StaticDir = %q, esperado ../web", cfg.StaticDir)
 	}
-	if cfg.ClockDuration != 2*time.Minute+30*time.Second {
-		t.Fatalf("ClockDuration = %v, esperado 2m30s", cfg.ClockDuration)
+	if cfg.ClockDuration != 4*time.Minute {
+		t.Fatalf("ClockDuration = %v, esperado 4m", cfg.ClockDuration)
+	}
+	if cfg.DynamicClockDuration != 3*time.Minute {
+		t.Fatalf("DynamicClockDuration = %v, esperado 3m", cfg.DynamicClockDuration)
 	}
 	if cfg.DraftDuration != 10*time.Second {
 		t.Fatalf("DraftDuration = %v, esperado 10s", cfg.DraftDuration)

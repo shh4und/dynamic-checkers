@@ -55,16 +55,15 @@ func cloneMoves(ms []Move) []Move {
 	return out
 }
 
-// computeMoveSets calcula os lances legais (considerando captura obrigatória e lei da maioria),
-// todas as capturas válidas (completas e prefixos parciais) e movimentos simples válidos para color.
-func (e *engine) computeMoveSets(color Color) (legal []Move, subMajority []Move, simple []Move) {
+// computeMoveSets calcula os lances de captura por maioria, capturas abaixo da maioria
+// (incluindo completas menores e prefixos parciais) e movimentos simples válidos para color.
+func (e *engine) computeMoveSets(color Color) (majorityCaptures []Move, completeCaptures []Move, subMajority []Move, simple []Move) {
 	if !color.Valid() {
-		return nil, nil, nil
+		return nil, nil, nil, nil
 	}
 	hasPhantom := e.hasActiveBuff(color, BuffPhantomStep)
 	hasRetreat := e.hasActiveBuff(color, BuffTacticalRetreat)
 
-	var completeCaptures []Move
 	var partialCaptures []Move
 
 	for r := 0; r < BoardSize; r++ {
@@ -91,7 +90,7 @@ func (e *engine) computeMoveSets(color Color) (legal []Move, subMajority []Move,
 	if maxCap > 0 {
 		for _, m := range completeCaptures {
 			if len(m.Captured) == maxCap {
-				legal = append(legal, m)
+				majorityCaptures = append(majorityCaptures, m)
 			} else {
 				subMajority = append(subMajority, m)
 			}
@@ -101,15 +100,26 @@ func (e *engine) computeMoveSets(color Color) (legal []Move, subMajority []Move,
 				subMajority = append(subMajority, m)
 			}
 		}
-		return legal, subMajority, simple
+		return majorityCaptures, completeCaptures, subMajority, simple
 	}
 
-	return simple, nil, simple
+	return nil, nil, nil, simple
 }
 
 func (e *engine) computeLegalMoves(color Color) []Move {
-	legal, _, _ := e.computeMoveSets(color)
-	return legal
+	majorityCaptures, completeCaptures, _, simple := e.computeMoveSets(color)
+	switch e.cfg.CaptureRule {
+	case CaptureRuleFree, CaptureRuleHuffing:
+		out := make([]Move, 0, len(completeCaptures)+len(simple))
+		out = append(out, completeCaptures...)
+		out = append(out, simple...)
+		return out
+	default:
+		if len(majorityCaptures) > 0 {
+			return majorityCaptures
+		}
+		return simple
+	}
 }
 
 func (e *engine) generateAllSimpleMoves(color Color, hasPhantom, hasRetreat bool) []Move {

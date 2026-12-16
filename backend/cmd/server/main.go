@@ -55,10 +55,11 @@ func run() error {
 	}()
 
 	mgr := room.NewManager(checkers.New, store, room.Options{
-		ClockDuration:   cfg.ClockDuration,
-		DraftDuration:   cfg.DraftDuration,
-		ReconnectWindow: cfg.ReconnectWindow,
-		DefaultRuleset:  checkers.Ruleset(cfg.DefaultRuleset),
+		ClassicClockDuration: cfg.ClockDuration,
+		DynamicClockDuration: cfg.DynamicClockDuration,
+		DraftDuration:        cfg.DraftDuration,
+		ReconnectWindow:      cfg.ReconnectWindow,
+		DefaultRuleset:       checkers.Ruleset(cfg.DefaultRuleset),
 		Logger:          log,
 		Now: func() time.Time {
 			if cfg.Location != nil {

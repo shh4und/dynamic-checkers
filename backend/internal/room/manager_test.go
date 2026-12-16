@@ -781,3 +781,77 @@ func TestWaitingRoomCleanupOnCreatorDisconnectTimeout(t *testing.T) {
 	}
 	t.Fatalf("sala waiting %s deveria ter sido removida após expirar janela de reconexão", code)
 }
+
+func TestDefaultClocksByModeAndCaptureRulePropagation(t *testing.T) {
+	ctx := context.Background()
+	mgr := NewManager(checkers.New, nil, Options{
+		TickInterval: 50 * time.Millisecond,
+	})
+	defer mgr.Close()
+
+	// 1) Classic + free => 4 min (240_000 ms) e capture_rule="free" em ROOM_STATE e GAME_STATE.
+	w1, b1 := auth.User{ID: 801, FirstName: "W1"}, auth.User{ID: 802, FirstName: "B1"}
+	sw1, sb1 := newFakeSink(), newFakeSink()
+	codeClassic, err := mgr.CreateRoom(ctx, w1, sw1, httpapi.CreateRoomPayload{
+		Mode:        checkers.ModeClassic,
+		Ruleset:     checkers.RulesetBrazilian,
+		CaptureRule: checkers.CaptureRuleFree,
+	})
+	if err != nil {
+		t.Fatalf("CreateRoom classic: %v", err)
+	}
+	rsClassic := sw1.WaitForType(t, httpapi.MsgRoomState, time.Second).Payload.(httpapi.RoomStatePayload)
+	if rsClassic.CaptureRule != checkers.CaptureRuleFree {
+		t.Fatalf("ROOM_STATE classic capture_rule = %q, esperado free", rsClassic.CaptureRule)
+	}
+	if err := mgr.JoinRoom(ctx, b1, sb1, codeClassic); err != nil {
+		t.Fatalf("JoinRoom classic: %v", err)
+	}
+	gsClassic := sw1.WaitForType(t, httpapi.MsgGameState, time.Second).Payload.(httpapi.GameStatePayload)
+	if gsClassic.WhiteClockMs != 240_000 || gsClassic.BlackClockMs != 240_000 {
+		t.Fatalf("clocks classic inesperados: white=%d black=%d (esperado 240000)", gsClassic.WhiteClockMs, gsClassic.BlackClockMs)
+	}
+	if gsClassic.CaptureRule != checkers.CaptureRuleFree || gsClassic.Snapshot.CaptureRule != checkers.CaptureRuleFree {
+		t.Fatalf("GAME_STATE classic capture_rule inesperado: payload=%q snap=%q", gsClassic.CaptureRule, gsClassic.Snapshot.CaptureRule)
+	}
+
+	// 2) Dynamic + huffing => 3 min (180_000 ms) e capture_rule="huffing".
+	w2, b2 := auth.User{ID: 803, FirstName: "W2"}, auth.User{ID: 804, FirstName: "B2"}
+	sw2, sb2 := newFakeSink(), newFakeSink()
+	codeDyn, err := mgr.CreateRoom(ctx, w2, sw2, httpapi.CreateRoomPayload{
+		Mode:        checkers.ModeDynamic,
+		Ruleset:     checkers.RulesetBrazilian,
+		CaptureRule: checkers.CaptureRuleHuffing,
+	})
+	if err != nil {
+		t.Fatalf("CreateRoom dynamic: %v", err)
+	}
+	if err := mgr.JoinRoom(ctx, b2, sb2, codeDyn); err != nil {
+		t.Fatalf("JoinRoom dynamic: %v", err)
+	}
+	gsDyn := sw2.WaitForType(t, httpapi.MsgGameState, time.Second).Payload.(httpapi.GameStatePayload)
+	if gsDyn.WhiteClockMs != 180_000 || gsDyn.BlackClockMs != 180_000 {
+		t.Fatalf("clocks dynamic inesperados: white=%d black=%d (esperado 180000)", gsDyn.WhiteClockMs, gsDyn.BlackClockMs)
+	}
+	if gsDyn.CaptureRule != checkers.CaptureRuleHuffing || gsDyn.Snapshot.CaptureRule != checkers.CaptureRuleHuffing {
+		t.Fatalf("GAME_STATE dynamic capture_rule inesperado: payload=%q snap=%q", gsDyn.CaptureRule, gsDyn.Snapshot.CaptureRule)
+	}
+
+	// 3) QuickMatch usa capture_rule="official" por padrão.
+	q1, q2 := auth.User{ID: 805, FirstName: "Q1"}, auth.User{ID: 806, FirstName: "Q2"}
+	sq1, sq2 := newFakeSink(), newFakeSink()
+	if err := mgr.QuickMatch(ctx, q1, sq1, httpapi.QuickMatchPayload{Mode: checkers.ModeDynamic}); err != nil {
+		t.Fatalf("QuickMatch q1: %v", err)
+	}
+	if err := mgr.QuickMatch(ctx, q2, sq2, httpapi.QuickMatchPayload{Mode: checkers.ModeDynamic}); err != nil {
+		t.Fatalf("QuickMatch q2: %v", err)
+	}
+	rsQuick := sq1.WaitForType(t, httpapi.MsgRoomState, time.Second).Payload.(httpapi.RoomStatePayload)
+	if rsQuick.CaptureRule != checkers.CaptureRuleOfficial {
+		t.Fatalf("QuickMatch capture_rule padrão = %q, esperado official", rsQuick.CaptureRule)
+	}
+	gsQuick := sq1.WaitForType(t, httpapi.MsgGameState, time.Second).Payload.(httpapi.GameStatePayload)
+	if gsQuick.WhiteClockMs != 180_000 || gsQuick.BlackClockMs != 180_000 {
+		t.Fatalf("QuickMatch dynamic clocks inesperados: white=%d black=%d", gsQuick.WhiteClockMs, gsQuick.BlackClockMs)
+	}
+}

@@ -52,9 +52,10 @@ type OutgoingMessage struct {
 
 // CreateRoomPayload cria uma nova sala privada com código de 6 caracteres.
 type CreateRoomPayload struct {
-	Mode         checkers.Mode    `json:"mode,omitempty"`
-	Ruleset      checkers.Ruleset `json:"ruleset,omitempty"`
-	AllowHuffing bool             `json:"allow_huffing,omitempty"`
+	Mode         checkers.Mode        `json:"mode,omitempty"`
+	Ruleset      checkers.Ruleset     `json:"ruleset,omitempty"`
+	CaptureRule  checkers.CaptureRule `json:"capture_rule,omitempty"`
+	AllowHuffing bool                 `json:"allow_huffing,omitempty"`
 }
 
 // JoinRoomPayload entra em uma sala existente via código de 6 caracteres ou parâmetro startapp=room_<CODIGO>.
@@ -64,9 +65,10 @@ type JoinRoomPayload struct {
 
 // QuickMatchPayload entra na fila rápida de matchmaking.
 type QuickMatchPayload struct {
-	Mode         checkers.Mode    `json:"mode,omitempty"`
-	Ruleset      checkers.Ruleset `json:"ruleset,omitempty"`
-	AllowHuffing bool             `json:"allow_huffing,omitempty"`
+	Mode         checkers.Mode        `json:"mode,omitempty"`
+	Ruleset      checkers.Ruleset     `json:"ruleset,omitempty"`
+	CaptureRule  checkers.CaptureRule `json:"capture_rule,omitempty"`
+	AllowHuffing bool                 `json:"allow_huffing,omitempty"`
 }
 
 // MakeMovePayload solicita a execução de um lance no tabuleiro.
@@ -112,25 +114,27 @@ type RoomPlayerInfo struct {
 
 // RoomStatePayload informa o estado atual da sala e seus participantes.
 type RoomStatePayload struct {
-	Code          string           `json:"code"`
-	Status        RoomStatus       `json:"status"`
-	Mode          checkers.Mode    `json:"mode"`
-	Ruleset       checkers.Ruleset `json:"ruleset"`
-	AllowHuffing  bool             `json:"allow_huffing"`
-	Players       []RoomPlayerInfo `json:"players"`
-	YourColor     checkers.Color   `json:"your_color,omitempty"`
-	StartAppParam string           `json:"startapp_param"`
+	Code          string               `json:"code"`
+	Status        RoomStatus           `json:"status"`
+	Mode          checkers.Mode        `json:"mode"`
+	Ruleset       checkers.Ruleset     `json:"ruleset"`
+	CaptureRule   checkers.CaptureRule `json:"capture_rule"`
+	AllowHuffing  bool                 `json:"allow_huffing"`
+	Players       []RoomPlayerInfo     `json:"players"`
+	YourColor     checkers.Color       `json:"your_color,omitempty"`
+	StartAppParam string               `json:"startapp_param"`
 }
 
 // GameStatePayload envia o snapshot completo do motor de Damas sincronizado com o relógio.
 type GameStatePayload struct {
-	RoomCode     string             `json:"room_code"`
-	Snapshot     checkers.Snapshot  `json:"snapshot"`
-	LastMove     *checkers.Move     `json:"last_move,omitempty"`
-	HuffedPiece  *checkers.Position `json:"huffed_piece,omitempty"`
-	WhiteClockMs int64              `json:"white_clock_ms"`
-	BlackClockMs int64              `json:"black_clock_ms"`
-	ClockPaused  bool               `json:"clock_paused"`
+	RoomCode     string               `json:"room_code"`
+	CaptureRule  checkers.CaptureRule `json:"capture_rule"`
+	Snapshot     checkers.Snapshot    `json:"snapshot"`
+	LastMove     *checkers.Move       `json:"last_move,omitempty"`
+	HuffedPiece  *checkers.Position   `json:"huffed_piece,omitempty"`
+	WhiteClockMs int64                `json:"white_clock_ms"`
+	BlackClockMs int64                `json:"black_clock_ms"`
+	ClockPaused  bool                 `json:"clock_paused"`
 }
 
 // ClockTickPayload atualiza o relógio dos jogadores e o contador regressivo do draft.

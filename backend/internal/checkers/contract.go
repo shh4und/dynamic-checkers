@@ -218,12 +218,30 @@ type BuffSelection struct {
 	Target  *Position `json:"target,omitempty"`
 }
 
+// CaptureRule define a política de captura da partida.
+//
+//   - CaptureRuleOfficial ("official"): captura obrigatória + lei da maioria.
+//   - CaptureRuleHuffing ("huffing"): legal_moves libera capturas e lances simples;
+//     ao ignorar uma captura disponível (ou escolher abaixo da maioria), aplica-se
+//     o sopro removendo a peça infratora e sinalizando HuffedPiece.
+//   - CaptureRuleFree ("free"): captura opcional; legal_moves libera todos os
+//     movimentos simples e todas as capturas válidas sem obrigatoriedade, sem lei
+//     da maioria e sem sopro.
+type CaptureRule string
+
+const (
+	CaptureRuleOfficial CaptureRule = "official"
+	CaptureRuleHuffing  CaptureRule = "huffing"
+	CaptureRuleFree     CaptureRule = "free"
+)
+
 // Config parametriza a criação de uma instância do motor.
 type Config struct {
-	Mode         Mode    `json:"mode"`
-	Ruleset      Ruleset `json:"ruleset"`
-	AllowHuffing bool    `json:"allow_huffing"`
-	Seed         int64   `json:"seed"`
+	Mode         Mode        `json:"mode"`
+	Ruleset      Ruleset     `json:"ruleset"`
+	CaptureRule  CaptureRule `json:"capture_rule"`
+	AllowHuffing bool        `json:"allow_huffing"`
+	Seed         int64       `json:"seed"`
 }
 
 // NormalizeConfig preenche valores padrão e valida a configuração do motor.
@@ -240,6 +258,19 @@ func NormalizeConfig(cfg Config) (Config, error) {
 	if cfg.Ruleset != RulesetBrazilian && cfg.Ruleset != RulesetInternational {
 		return Config{}, fmt.Errorf("%w: ruleset %q", ErrInvalidConfig, cfg.Ruleset)
 	}
+	if cfg.CaptureRule == "" {
+		if cfg.AllowHuffing {
+			cfg.CaptureRule = CaptureRuleHuffing
+		} else {
+			cfg.CaptureRule = CaptureRuleOfficial
+		}
+	}
+	switch cfg.CaptureRule {
+	case CaptureRuleOfficial, CaptureRuleHuffing, CaptureRuleFree:
+	default:
+		return Config{}, fmt.Errorf("%w: capture_rule %q", ErrInvalidConfig, cfg.CaptureRule)
+	}
+	cfg.AllowHuffing = cfg.CaptureRule == CaptureRuleHuffing
 	return cfg, nil
 }
 
@@ -247,6 +278,7 @@ func NormalizeConfig(cfg Config) (Config, error) {
 type Snapshot struct {
 	Mode            Mode                 `json:"mode"`
 	Ruleset         Ruleset              `json:"ruleset"`
+	CaptureRule     CaptureRule          `json:"capture_rule"`
 	AllowHuffing    bool                 `json:"allow_huffing"`
 	Turn            Color                `json:"turn"`
 	Pieces          []Piece              `json:"pieces"`

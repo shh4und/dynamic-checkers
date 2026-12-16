@@ -510,3 +510,108 @@ func TestWinAndDrawConditions(t *testing.T) {
 		}
 	}
 }
+
+func TestCaptureRulesOfficialHuffingAndFree(t *testing.T) {
+	// Cenário com:
+	// - Peça branca A em (5,2) capaz de capturar 2 pretas: (4,3)->(3,4) e (2,5)->(1,6)
+	// - Peça branca B em (6,5) capaz de capturar 1 preta: (5,6)->(4,7)
+	// - Peça branca C em (6,1) com movimento simples para (5,0)
+	setupScenario := func(rule CaptureRule) *engine {
+		return setupCustomBoard(t, Config{CaptureRule: rule}, ColorWhite, []Piece{
+			{ID: 1, Color: ColorWhite, Pos: Position{5, 2}},
+			{ID: 2, Color: ColorWhite, Pos: Position{6, 5}},
+			{ID: 3, Color: ColorWhite, Pos: Position{6, 1}},
+			{ID: 4, Color: ColorBlack, Pos: Position{4, 3}},
+			{ID: 5, Color: ColorBlack, Pos: Position{2, 5}},
+			{ID: 6, Color: ColorBlack, Pos: Position{5, 6}},
+			{ID: 7, Color: ColorBlack, Pos: Position{0, 1}},
+		})
+	}
+
+	// Normalização e validação de CaptureRule
+	if cfg, err := NormalizeConfig(Config{}); err != nil || cfg.CaptureRule != CaptureRuleOfficial || cfg.AllowHuffing {
+		t.Fatalf("NormalizeConfig padrão inesperado: cfg=%+v err=%v", cfg, err)
+	}
+	if cfg, err := NormalizeConfig(Config{AllowHuffing: true}); err != nil || cfg.CaptureRule != CaptureRuleHuffing || !cfg.AllowHuffing {
+		t.Fatalf("NormalizeConfig legacy AllowHuffing inesperado: cfg=%+v err=%v", cfg, err)
+	}
+	if cfg, err := NormalizeConfig(Config{CaptureRule: CaptureRuleFree}); err != nil || cfg.CaptureRule != CaptureRuleFree || cfg.AllowHuffing {
+		t.Fatalf("NormalizeConfig free inesperado: cfg=%+v err=%v", cfg, err)
+	}
+	if _, err := NormalizeConfig(Config{CaptureRule: "unknown"}); !errors.Is(err, ErrInvalidConfig) {
+		t.Fatalf("esperava ErrInvalidConfig para capture_rule inválido, obteve %v", err)
+	}
+
+	// 1) Official: apenas captura da maioria (2 peças) em LegalMoves; recusa simples e sub-maioria.
+	eOff := setupScenario(CaptureRuleOfficial)
+	offMoves := eOff.LegalMoves(ColorWhite)
+	if len(offMoves) != 1 || len(offMoves[0].Captured) != 2 || offMoves[0].From != (Position{5, 2}) {
+		t.Fatalf("official: esperava apenas a captura de 2 peças, obteve %+v", offMoves)
+	}
+	if _, err := eOff.ApplyMove(ColorWhite, Move{From: Position{6, 1}, To: Position{5, 0}}); !errors.Is(err, ErrMandatoryCapture) {
+		t.Fatalf("official: esperava ErrMandatoryCapture para lance simples, obteve %v", err)
+	}
+	if _, err := eOff.ApplyMove(ColorWhite, Move{From: Position{6, 5}, To: Position{4, 7}}); !errors.Is(err, ErrMajorityCapture) {
+		t.Fatalf("official: esperava ErrMajorityCapture para captura menor, obteve %v", err)
+	}
+
+	// 2) Huffing: LegalMoves inclui capturas e lances simples; ignorar captura aplica sopro.
+	eHuff := setupScenario(CaptureRuleHuffing)
+	huffMoves := eHuff.LegalMoves(ColorWhite)
+	hasSimple := false
+	hasCap := false
+	for _, m := range huffMoves {
+		if len(m.Captured) == 0 {
+			hasSimple = true
+		} else {
+			hasCap = true
+		}
+	}
+	if !hasSimple || !hasCap {
+		t.Fatalf("huffing: esperava capturas e lances simples em LegalMoves, obteve %+v", huffMoves)
+	}
+	huffRes, err := eHuff.ApplyMove(ColorWhite, Move{From: Position{6, 1}, To: Position{5, 0}})
+	if err != nil {
+		t.Fatalf("huffing: lance simples que dispara sopro não deveria retornar erro: %v", err)
+	}
+	if huffRes.HuffedPiece == nil || *huffRes.HuffedPiece != (Position{5, 2}) {
+		t.Fatalf("huffing: esperava sopro na peça (5,2), obteve %+v", huffRes.HuffedPiece)
+	}
+	if huffRes.Snapshot.Turn != ColorBlack || huffRes.Snapshot.CaptureRule != CaptureRuleHuffing {
+		t.Fatalf("huffing: snapshot inesperado após sopro: turn=%s rule=%s", huffRes.Snapshot.Turn, huffRes.Snapshot.CaptureRule)
+	}
+
+	// 3) Free: LegalMoves libera simples e todas as capturas; ApplyMove aceita simples ou sub-maioria sem sopro.
+	eFree1 := setupScenario(CaptureRuleFree)
+	freeMoves := eFree1.LegalMoves(ColorWhite)
+	var freeSimple, freeCap1, freeCap2 bool
+	for _, m := range freeMoves {
+		switch len(m.Captured) {
+		case 0:
+			freeSimple = true
+		case 1:
+			freeCap1 = true
+		case 2:
+			freeCap2 = true
+		}
+	}
+	if !freeSimple || !freeCap1 || !freeCap2 {
+		t.Fatalf("free: esperava simples, captura de 1 e captura de 2 em LegalMoves, obteve %+v", freeMoves)
+	}
+	resSimple, err := eFree1.ApplyMove(ColorWhite, Move{From: Position{6, 1}, To: Position{5, 0}})
+	if err != nil {
+		t.Fatalf("free: esperava aceitar lance simples mesmo havendo captura, obteve %v", err)
+	}
+	if resSimple.HuffedPiece != nil || resSimple.Snapshot.Turn != ColorBlack || resSimple.Snapshot.CaptureRule != CaptureRuleFree {
+		t.Fatalf("free: resultado inesperado para lance simples: %+v", resSimple)
+	}
+
+	eFree2 := setupScenario(CaptureRuleFree)
+	resSubCap, err := eFree2.ApplyMove(ColorWhite, Move{From: Position{6, 5}, To: Position{4, 7}})
+	if err != nil {
+		t.Fatalf("free: esperava aceitar captura menor (1 peça) sem lei da maioria, obteve %v", err)
+	}
+	if resSubCap.HuffedPiece != nil || len(resSubCap.Captured) != 1 {
+		t.Fatalf("free: resultado inesperado para captura de 1 peça: %+v", resSubCap)
+	}
+}

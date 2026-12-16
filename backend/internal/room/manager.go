@@ -42,12 +42,13 @@ var (
 )
 
 const (
-	defaultClockDuration   = 2*time.Minute + 30*time.Second
-	defaultDraftDuration   = 10 * time.Second
-	defaultReconnectWindow = 30 * time.Second
-	defaultTickInterval    = 1 * time.Second
-	roomCodeAlphabet       = "ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789"
-	roomCodeLength         = 6
+	defaultClassicClockDuration = 4 * time.Minute
+	defaultDynamicClockDuration = 3 * time.Minute
+	defaultDraftDuration        = 10 * time.Second
+	defaultReconnectWindow      = 30 * time.Second
+	defaultTickInterval         = 1 * time.Second
+	roomCodeAlphabet            = "ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789"
+	roomCodeLength              = 6
 )
 
 // MatchStore define a interface mínima de persistência utilizada pelo gerenciador de salas.
@@ -63,18 +64,23 @@ var (
 
 // Options configura temporizadores, variante padrão e dependências do Manager.
 type Options struct {
-	ClockDuration   time.Duration
-	DraftDuration   time.Duration
-	ReconnectWindow time.Duration
-	TickInterval    time.Duration
-	DefaultRuleset  checkers.Ruleset
-	Logger          *slog.Logger
-	Now             func() time.Time
+	ClockDuration        time.Duration
+	ClassicClockDuration time.Duration
+	DynamicClockDuration time.Duration
+	DraftDuration        time.Duration
+	ReconnectWindow      time.Duration
+	TickInterval         time.Duration
+	DefaultRuleset       checkers.Ruleset
+	Logger               *slog.Logger
+	Now                  func() time.Time
 }
 
 func normalizeOptions(opts Options) Options {
-	if opts.ClockDuration <= 0 {
-		opts.ClockDuration = defaultClockDuration
+	if opts.ClassicClockDuration <= 0 {
+		opts.ClassicClockDuration = defaultClassicClockDuration
+	}
+	if opts.DynamicClockDuration <= 0 {
+		opts.DynamicClockDuration = defaultDynamicClockDuration
 	}
 	if opts.DraftDuration <= 0 {
 		opts.DraftDuration = defaultDraftDuration
@@ -95,6 +101,16 @@ func normalizeOptions(opts Options) Options {
 		opts.Now = time.Now
 	}
 	return opts
+}
+
+func (m *Manager) clockDurationForMode(mode checkers.Mode) time.Duration {
+	if m.opts.ClockDuration > 0 {
+		return m.opts.ClockDuration
+	}
+	if mode == checkers.ModeDynamic {
+		return m.opts.DynamicClockDuration
+	}
+	return m.opts.ClassicClockDuration
 }
 
 type queueEntry struct {
@@ -157,13 +173,14 @@ func NormalizeRoomCode(raw string) (string, error) {
 	return upper, nil
 }
 
-func (m *Manager) normalizeMatchConfig(mode checkers.Mode, ruleset checkers.Ruleset, allowHuffing bool) (checkers.Config, error) {
+func (m *Manager) normalizeMatchConfig(mode checkers.Mode, ruleset checkers.Ruleset, captureRule checkers.CaptureRule, allowHuffing bool) (checkers.Config, error) {
 	if ruleset == "" {
 		ruleset = m.opts.DefaultRuleset
 	}
 	cfg, err := checkers.NormalizeConfig(checkers.Config{
 		Mode:         mode,
 		Ruleset:      ruleset,
+		CaptureRule:  captureRule,
 		AllowHuffing: allowHuffing,
 		Seed:         randomSeed(),
 	})
@@ -266,7 +283,7 @@ func (m *Manager) CreateRoom(ctx context.Context, user auth.User, sink httpapi.C
 	if m.engineFactory == nil {
 		return "", errors.New("engineFactory não configurada")
 	}
-	cfg, err := m.normalizeMatchConfig(req.Mode, req.Ruleset, req.AllowHuffing)
+	cfg, err := m.normalizeMatchConfig(req.Mode, req.Ruleset, req.CaptureRule, req.AllowHuffing)
 	if err != nil {
 		return "", err
 	}
@@ -355,7 +372,11 @@ func (m *Manager) QuickMatch(ctx context.Context, user auth.User, sink httpapi.C
 	if m.engineFactory == nil {
 		return errors.New("engineFactory não configurada")
 	}
-	cfg, err := m.normalizeMatchConfig(req.Mode, req.Ruleset, req.AllowHuffing)
+	captureRule := req.CaptureRule
+	if captureRule == "" && !req.AllowHuffing {
+		captureRule = checkers.CaptureRuleOfficial
+	}
+	cfg, err := m.normalizeMatchConfig(req.Mode, req.Ruleset, captureRule, req.AllowHuffing)
 	if err != nil {
 		return err
 	}
@@ -384,7 +405,7 @@ func (m *Manager) QuickMatch(ctx context.Context, user auth.User, sink httpapi.C
 		}
 		if entry.cfg.Mode == cfg.Mode &&
 			entry.cfg.Ruleset == cfg.Ruleset &&
-			entry.cfg.AllowHuffing == cfg.AllowHuffing {
+			entry.cfg.CaptureRule == cfg.CaptureRule {
 			matchIdx = i
 			break
 		}

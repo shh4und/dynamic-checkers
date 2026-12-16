@@ -146,6 +146,7 @@ func (e *engine) Snapshot() Snapshot {
 	return Snapshot{
 		Mode:            e.cfg.Mode,
 		Ruleset:         e.cfg.Ruleset,
+		CaptureRule:     e.cfg.CaptureRule,
 		AllowHuffing:    e.cfg.AllowHuffing,
 		Turn:            e.turn,
 		Pieces:          pieces,
@@ -209,26 +210,43 @@ func (e *engine) ApplyMove(color Color, move Move) (MoveResult, error) {
 		return MoveResult{}, ErrInvalidMove
 	}
 
-	legal, subMajority, simple := e.computeMoveSets(color)
-	capturesAvailable := len(legal) > 0 && len(legal[0].Captured) > 0
+	majorityCaptures, completeCaptures, subMajority, simple := e.computeMoveSets(color)
+	capturesAvailable := len(majorityCaptures) > 0
 
-	matched, ok := matchClientMove(move, legal)
-	if !ok {
-		if capturesAvailable {
-			if _, subOK := matchClientMove(move, subMajority); subOK {
-				if e.cfg.AllowHuffing {
-					return e.applyHuff(color, move, legal), nil
-				}
-				return MoveResult{}, ErrMajorityCapture
-			}
-			if _, simpOK := matchClientMove(move, simple); simpOK {
-				if e.cfg.AllowHuffing {
-					return e.applyHuff(color, move, legal), nil
-				}
-				return MoveResult{}, ErrMandatoryCapture
-			}
+	var matched Move
+	var ok bool
+	switch e.cfg.CaptureRule {
+	case CaptureRuleFree:
+		allowed := make([]Move, 0, len(completeCaptures)+len(simple))
+		allowed = append(allowed, completeCaptures...)
+		allowed = append(allowed, simple...)
+		matched, ok = matchClientMove(move, allowed)
+		if !ok {
+			return MoveResult{}, ErrInvalidMove
 		}
-		return MoveResult{}, ErrInvalidMove
+	default:
+		primary := simple
+		if capturesAvailable {
+			primary = majorityCaptures
+		}
+		matched, ok = matchClientMove(move, primary)
+		if !ok {
+			if capturesAvailable {
+				if _, subOK := matchClientMove(move, subMajority); subOK {
+					if e.cfg.CaptureRule == CaptureRuleHuffing {
+						return e.applyHuff(color, move, majorityCaptures), nil
+					}
+					return MoveResult{}, ErrMajorityCapture
+				}
+				if _, simpOK := matchClientMove(move, simple); simpOK {
+					if e.cfg.CaptureRule == CaptureRuleHuffing {
+						return e.applyHuff(color, move, majorityCaptures), nil
+					}
+					return MoveResult{}, ErrMandatoryCapture
+				}
+			}
+			return MoveResult{}, ErrInvalidMove
+		}
 	}
 
 	wasMan := !piece.King
