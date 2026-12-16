@@ -55,6 +55,23 @@ export const BUFFS = {
   },
 };
 
+export const CAPTURE_RULE_LABELS = {
+  official: 'Obrigatória',
+  huffing: 'Sopro',
+  free: 'Livre',
+};
+
+export const MODE_DESCRIPTIONS = {
+  classic: 'Tabuleiro 8×8 tradicional · 4 min por jogador (8 min totais), sem buffs.',
+  dynamic: 'Partida rápida · 3 min por jogador, Medidor de Ímpeto (0/3) e draft de 3 buffs.',
+};
+
+export const CAPTURE_DESCRIPTIONS = {
+  official: 'Captura obrigatória pelo caminho que toma mais peças (lei da maioria).',
+  huffing: 'Pode ignorar a captura, mas a peça que deixou de capturar é removida.',
+  free: 'Capturar é opcional; todas as jogadas válidas ficam liberadas.',
+};
+
 export const WIN_REASONS = {
   no_pieces: 'Todas as peças capturadas',
   no_moves: 'Sem lances legais',

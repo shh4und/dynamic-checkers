@@ -23,7 +23,7 @@ import {
   setDraftMode,
   updateModeButtons,
   updateRulesetButtons,
-  updateHuffingButton,
+  updateCaptureRuleButtons,
   showWaitingRoom,
   showQueue,
   renderRoom,
@@ -43,7 +43,7 @@ import {
 
 let lobbyMode = 'classic';
 let lobbyRuleset = 'brazilian';
-let lobbyHuffing = false;
+let lobbyCaptureRule = 'official';
 let clockRaf = 0;
 let resignPending = false;
 
@@ -72,7 +72,7 @@ function hapticImpact(style) {
 function updateLobbyPreferences() {
   updateModeButtons(lobbyMode);
   updateRulesetButtons(lobbyRuleset);
-  updateHuffingButton(lobbyHuffing);
+  updateCaptureRuleButtons(lobbyCaptureRule);
 }
 
 function extractStartParam() {
@@ -170,7 +170,7 @@ function handleGameState(payload) {
   state.selectedMove = null;
 
   if (state.huffedPiece) {
-    showToast('Sopro aplicado');
+    showToast('Peça soprada! Captura ignorada.');
     triggerCaptureFlash([state.huffedPiece]);
   }
   if ((state.lastMove?.captured?.length || 0) > 0) {
@@ -479,21 +479,48 @@ function bindLobbyEvents() {
     });
   });
 
-  const huffingBtn = document.querySelector('[data-toggle="huffing"]');
-  if (huffingBtn) {
-    huffingBtn.addEventListener('click', () => {
-      lobbyHuffing = !lobbyHuffing;
+  document.querySelectorAll('.capture-btn').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      lobbyCaptureRule = btn.dataset.captureRule || 'official';
       updateLobbyPreferences();
       hapticImpact('light');
     });
+  });
+
+  const infoBtn = document.getElementById('btn-info');
+  const closeInfoBtn = document.getElementById('btn-close-info');
+  const infoOverlay = document.getElementById('overlay-info');
+  if (infoBtn) {
+    infoBtn.addEventListener('click', () => {
+      setOverlay('info');
+      hapticImpact('light');
+    });
   }
+  if (closeInfoBtn) {
+    closeInfoBtn.addEventListener('click', () => {
+      setOverlay('none');
+      hapticImpact('light');
+    });
+  }
+  if (infoOverlay) {
+    infoOverlay.addEventListener('click', (e) => {
+      if (e.target === infoOverlay) {
+        setOverlay('none');
+      }
+    });
+  }
+  document.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape' && document.getElementById('app')?.dataset.overlay === 'info') {
+      setOverlay('none');
+    }
+  });
 
   document.getElementById('btn-create').addEventListener('click', () => {
     hapticImpact('light');
     send('CREATE_ROOM', {
       mode: lobbyMode,
       ruleset: lobbyRuleset,
-      allow_huffing: lobbyHuffing,
+      capture_rule: lobbyCaptureRule,
     });
   });
 
@@ -502,7 +529,7 @@ function bindLobbyEvents() {
     send('QUICK_MATCH', {
       mode: lobbyMode,
       ruleset: lobbyRuleset,
-      allow_huffing: lobbyHuffing,
+      capture_rule: 'official',
     });
     showQueue(lobbyMode);
   });
@@ -563,9 +590,15 @@ function bindLobbyEvents() {
   });
 }
 
+const TELEGRAM_APP_URL = 'https://t.me/dynamic_checkers_bot/dynamic_checkers';
+
 function buildShareUrl(code) {
-  const base = window.location.origin + window.location.pathname;
-  return `${base}?startapp=room_${code}`;
+  const isLocal = window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1';
+  if (isLocal && !window.Telegram?.WebApp?.initData) {
+    const base = window.location.origin + window.location.pathname;
+    return `${base}?startapp=room_${code}`;
+  }
+  return `${TELEGRAM_APP_URL}?startapp=room_${code}`;
 }
 
 function bindMatchEvents() {
@@ -597,7 +630,7 @@ function bindResultEvents() {
     send('QUICK_MATCH', {
       mode: lobbyMode,
       ruleset: lobbyRuleset,
-      allow_huffing: lobbyHuffing,
+      capture_rule: 'official',
     });
     showQueue(lobbyMode);
   });

@@ -22,11 +22,21 @@
 
     <section class="screen" data-screen-id="lobby">
       <div class="lobby-menu">
-        <h2 class="lobby-title font-serif-editorial">Nova partida</h2>
+        <div class="lobby-hero" aria-hidden="true">
+          <img class="lobby-hero-img" src="./assets/lobby-hero.webp" alt="" decoding="async" />
+        </div>
 
-        <div class="mode-selector" role="group" aria-label="Modo de jogo">
-          <button type="button" class="mode-btn font-condensed" data-mode="classic" aria-pressed="true">Clássico</button>
-          <button type="button" class="mode-btn font-condensed" data-mode="dynamic" aria-pressed="false">Dinâmico</button>
+        <div class="lobby-heading-row">
+          <h2 class="lobby-title font-serif-editorial">Nova partida</h2>
+          <button type="button" id="btn-info" class="info-btn font-mono-tabular" aria-label="Regras e modos de jogo" title="Regras e modos de jogo">i</button>
+        </div>
+
+        <div class="selector-group">
+          <div class="mode-selector" role="group" aria-label="Modo de jogo">
+            <button type="button" class="mode-btn font-condensed" data-mode="classic" aria-pressed="true">Clássico</button>
+            <button type="button" class="mode-btn font-condensed" data-mode="dynamic" aria-pressed="false">Dinâmico</button>
+          </div>
+          <p class="selector-desc font-condensed" id="mode-desc">Tabuleiro 8×8 tradicional · 4 min por jogador (8 min totais), sem buffs.</p>
         </div>
 
         <div class="rules-row">
@@ -37,9 +47,16 @@
           </div>
         </div>
 
-        <div class="rules-row">
-          <label class="rules-label font-condensed">Sopro</label>
-          <button type="button" class="toggle-btn font-condensed" data-toggle="huffing" aria-pressed="false">Desativado</button>
+        <div class="selector-group">
+          <div class="rules-row rules-row-stacked">
+            <label class="rules-label font-condensed">Captura</label>
+            <div class="capture-selector" role="group" aria-label="Regra de captura">
+              <button type="button" class="capture-btn font-condensed" data-capture-rule="official" aria-pressed="true">Obrigatória</button>
+              <button type="button" class="capture-btn font-condensed" data-capture-rule="huffing" aria-pressed="false">Sopro</button>
+              <button type="button" class="capture-btn font-condensed" data-capture-rule="free" aria-pressed="false">Livre</button>
+            </div>
+          </div>
+          <p class="selector-desc font-condensed" id="capture-desc">Captura obrigatória pelo caminho que toma mais peças (lei da maioria).</p>
         </div>
 
         <div class="lobby-actions">
@@ -193,7 +210,45 @@
       </div>
     </div>
 
-    <div class="toast" id="toast" role="status" aria-live="polite">
+    <div class="overlay" id="overlay-info" data-overlay-id="info" role="dialog" aria-modal="true" aria-labelledby="info-sheet-title">
+      <div class="info-sheet">
+        <div class="info-sheet-header">
+          <h3 class="overlay-title font-serif-editorial" id="info-sheet-title">Guia da Partida</h3>
+          <button type="button" id="btn-close-info" class="info-close-btn font-condensed" aria-label="Fechar guia">✕</button>
+        </div>
+
+        <div class="info-sheet-body">
+          <section class="info-section">
+            <h4 class="info-section-title font-condensed">Modos de Jogo</h4>
+            <p class="info-text font-condensed"><strong>Clássico:</strong> Tabuleiro 8×8 tradicional com 4 min por jogador (8 min totais), sem buffs.</p>
+            <p class="info-text font-condensed"><strong>Dinâmico:</strong> Partida acelerada com 3 min por jogador (6 min totais). Capturas e coroações carregam o Medidor de Ímpeto (0/3); ao completar 3 cargas, abre-se um draft de 10 s com 3 buffs. Em Morte Súbita (últimos segundos), o relógio alerta e zerar o tempo encerra a partida.</p>
+          </section>
+
+          <section class="info-section">
+            <h4 class="info-section-title font-condensed">Regras de Captura e Variantes</h4>
+            <p class="info-text font-condensed"><strong>Obrigatória:</strong> Capturar é obrigatório e segue a lei da maioria (escolher o caminho que toma mais peças).</p>
+            <p class="info-text font-condensed"><strong>Sopro:</strong> Capturas e lances simples ficam liberados; se ignorar uma captura disponível, a peça infratora é removida do tabuleiro.</p>
+            <p class="info-text font-condensed"><strong>Livre:</strong> Capturar é opcional — todas as jogadas simples e capturas válidas ficam liberadas sem lei da maioria nem sopro.</p>
+            <p class="info-text font-condensed"><strong>Brasileiras vs. Internacionais (8×8):</strong> Ambas compartilham captura para frente/trás, dama voadora e lei da maioria neste tabuleiro 8×8; Internacionais adapta a convenção internacional ao tabuleiro 8×8 mantendo equivalência determinística.</p>
+          </section>
+
+          <section class="info-section">
+            <h4 class="info-section-title font-condensed">Os 7 Buffs do Modo Dinâmico</h4>
+            <ul class="info-buff-list font-condensed">
+              <li><strong>Passo Fantasma:</strong> Salta sobre 1 peça aliada adjacente e ignora casas seladas na próxima jogada.</li>
+              <li><strong>Escudo de Âncora:</strong> Protege uma peça aliada contra capturas por 2 jogadas.</li>
+              <li><strong>Recuo Tático:</strong> Permite que pedras comuns recuem 1 casa na diagonal na próxima jogada.</li>
+              <li><strong>Casa Selada:</strong> Bloqueia uma casa escura vazia por 4 meias-jogadas.</li>
+              <li><strong>Onda de Choque:</strong> Empurra peças inimigas diagonalmente adjacentes 1 casa para trás.</li>
+              <li><strong>Promoção Relâmpago:</strong> Promove instantaneamente uma pedra aliada a Dama.</li>
+              <li><strong>Sobrecarga:</strong> Concede imediatamente um turno consecutivo extra.</li>
+            </ul>
+          </section>
+        </div>
+      </div>
+    </div>
+
+    <div class="toast" id="toast" role="status" aria-live="polite" data-visible="false">
       <span class="toast-message font-condensed" id="toast-message"></span>
     </div>
   </main>

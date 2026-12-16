@@ -10,6 +10,9 @@
 import {
   state,
   BUFFS,
+  CAPTURE_RULE_LABELS,
+  MODE_DESCRIPTIONS,
+  CAPTURE_DESCRIPTIONS,
   WIN_REASONS,
   ERROR_MESSAGES,
   getOrientation,
@@ -76,6 +79,8 @@ export function initDomRefs() {
     ranksLeft: $('ranks-left'),
     ranksRight: $('ranks-right'),
     waitingCode: $('waiting-code'),
+    modeDesc: $('mode-desc'),
+    captureDesc: $('capture-desc'),
     toast: $('toast'),
     toastMessage: $('toast-message'),
     draftCards: $('draft-cards'),
@@ -176,6 +181,9 @@ export function updateModeButtons(mode) {
   document.querySelectorAll('.mode-btn').forEach((btn) => {
     btn.setAttribute('aria-pressed', btn.dataset.mode === mode ? 'true' : 'false');
   });
+  if (el.modeDesc) {
+    el.modeDesc.textContent = MODE_DESCRIPTIONS[mode] || MODE_DESCRIPTIONS.classic;
+  }
 }
 
 export function updateRulesetButtons(ruleset) {
@@ -184,11 +192,14 @@ export function updateRulesetButtons(ruleset) {
   });
 }
 
-export function updateHuffingButton(allow) {
-  const btn = document.querySelector('[data-toggle="huffing"]');
-  if (!btn) return;
-  btn.setAttribute('aria-pressed', String(allow));
-  btn.textContent = allow ? 'Ativado' : 'Desativado';
+export function updateCaptureRuleButtons(rule) {
+  const normalized = CAPTURE_DESCRIPTIONS[rule] ? rule : 'official';
+  document.querySelectorAll('.capture-btn').forEach((btn) => {
+    btn.setAttribute('aria-pressed', btn.dataset.captureRule === normalized ? 'true' : 'false');
+  });
+  if (el.captureDesc) {
+    el.captureDesc.textContent = CAPTURE_DESCRIPTIONS[normalized];
+  }
 }
 
 export function showWaitingRoom(code) {
@@ -204,7 +215,10 @@ export function showQueue(modeLabel) {
 export function renderRoom() {
   const room = state.room;
   if (!room) return;
-  el.matchMode.textContent = room.mode === 'dynamic' ? 'Dinâmico' : 'Clássico';
+  const modeLabel = room.mode === 'dynamic' ? 'Dinâmico' : 'Clássico';
+  const captureRule = room.capture_rule || state.game?.capture_rule || (room.allow_huffing ? 'huffing' : 'official');
+  const captureLabel = CAPTURE_RULE_LABELS[captureRule] || CAPTURE_RULE_LABELS.official;
+  el.matchMode.textContent = `${modeLabel} · ${captureLabel}`;
   el.matchCode.textContent = room.code;
 
   const opponent = room.players.find((p) => p.color !== room.your_color);
@@ -235,6 +249,10 @@ let captureNudgeTimer = 0;
 
 export function getMandatoryCaptureInfo(snap, room) {
   if (!snap || !room || room.status !== 'playing' || snap.turn !== room.your_color) {
+    return { active: false, maxCaptures: 0 };
+  }
+  const captureRule = snap.capture_rule || room.capture_rule || (room.allow_huffing ? 'huffing' : 'official');
+  if (captureRule !== 'official') {
     return { active: false, maxCaptures: 0 };
   }
   const legalMoves = snap.legal_moves || [];
@@ -277,6 +295,93 @@ export function nudgeCaptureNotice() {
   }, 460);
 }
 
+const SVG_NS = 'http://www.w3.org/2000/svg';
+
+function createSvgEl(tag, attrs = {}) {
+  const node = document.createElementNS(SVG_NS, tag);
+  Object.entries(attrs).forEach(([k, v]) => {
+    if (v === undefined || v === null) return;
+    node.setAttribute(k, String(v));
+  });
+  return node;
+}
+
+function createPieceSvg() {
+  const svg = createSvgEl('svg', {
+    class: 'piece-svg',
+    viewBox: '0 0 100 100',
+    'aria-hidden': 'true',
+    focusable: 'false',
+  });
+
+  svg.appendChild(createSvgEl('ellipse', {
+    class: 'piece-shadow',
+    cx: 50,
+    cy: 56,
+    rx: 40,
+    ry: 37,
+  }));
+
+  svg.appendChild(createSvgEl('circle', {
+    class: 'piece-rim',
+    cx: 50,
+    cy: 52,
+    r: 40,
+  }));
+
+  svg.appendChild(createSvgEl('circle', {
+    class: 'piece-disc',
+    cx: 50,
+    cy: 48,
+    r: 40,
+  }));
+
+  svg.appendChild(createSvgEl('circle', {
+    class: 'piece-ring-outer',
+    cx: 50,
+    cy: 48,
+    r: 31,
+  }));
+
+  svg.appendChild(createSvgEl('circle', {
+    class: 'piece-ring-inner',
+    cx: 50,
+    cy: 48,
+    r: 22,
+  }));
+
+  svg.appendChild(createSvgEl('ellipse', {
+    class: 'piece-specular',
+    cx: 39,
+    cy: 34,
+    rx: 15,
+    ry: 9,
+    transform: 'rotate(-24 39 34)',
+  }));
+
+  svg.appendChild(createSvgEl('circle', {
+    class: 'piece-shield-ring',
+    cx: 50,
+    cy: 48,
+    r: 44,
+  }));
+
+  const crownGroup = createSvgEl('g', { class: 'piece-crown' });
+  crownGroup.appendChild(createSvgEl('circle', {
+    class: 'piece-crown-plate',
+    cx: 50,
+    cy: 48,
+    r: 19,
+  }));
+  crownGroup.appendChild(createSvgEl('path', {
+    class: 'piece-crown-icon',
+    d: 'M36 55.5h28v3.5H36v-3.5zm0-2.5l3-13 6.5 6L50 38.5l4.5 7.5 6.5-6 3 13H36z',
+  }));
+  svg.appendChild(crownGroup);
+
+  return svg;
+}
+
 function renderPieces() {
   const snap = state.game;
   const room = state.room;
@@ -303,9 +408,9 @@ function renderPieces() {
         'data-piece-id': piece.id,
         'aria-label': `${piece.color} ${piece.king ? 'dama' : 'pedra'} ${algebraic(piece.pos.row, piece.pos.col)}`,
       });
-      const inner = create('div', 'piece-inner');
+      const svg = createPieceSvg();
       const shield = create('span', 'shield-badge');
-      node.appendChild(inner);
+      node.appendChild(svg);
       node.appendChild(shield);
       el.piecesLayer.appendChild(node);
       pieceEls.set(String(piece.id), node);
@@ -314,7 +419,7 @@ function renderPieces() {
     node.dataset.color = piece.color;
     node.dataset.king = String(piece.king);
     node.dataset.shieldTurns = String(piece.shield_turns || 0);
-    node.dataset.buff = (piece.shield_turns || 0) > 0 ? 'shield' : 'none';
+    node.dataset.buff = (piece.shield_turns || 0) > 0 ? 'anchor' : 'none';
     node.dataset.selected = state.selectedPieceId === piece.id ? 'true' : 'false';
     const isMovable = isYourTurn && piece.color === room.your_color && movableCoords.has(`${piece.pos.row},${piece.pos.col}`);
     node.dataset.movable = isMovable ? 'true' : 'false';
@@ -636,12 +741,20 @@ export function renderResult() {
   el.resultMoveCount.textContent = String(r.move_count || 0);
 }
 
+let toastTimer = 0;
+
 export function showToast(message, code) {
   const friendly = ERROR_MESSAGES[code] || message;
+  if (!friendly) return;
+  if (toastTimer) {
+    window.clearTimeout(toastTimer);
+    toastTimer = 0;
+  }
   el.toastMessage.textContent = friendly;
   el.toast.dataset.visible = 'true';
-  setTimeout(() => {
+  toastTimer = window.setTimeout(() => {
     el.toast.dataset.visible = 'false';
+    toastTimer = 0;
   }, 3500);
 }
 
