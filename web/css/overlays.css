@@ -1,0 +1,81 @@
+/* Overlay-specific refinements */
+
+/* Reconnecting overlay emphasis */
+#overlay-reconnecting .overlay-title {
+  color: var(--text-primary);
+}
+
+#overlay-reconnecting .overlay-sub {
+  margin-top: var(--space-xs);
+}
+
+#btn-reconnect-now {
+  margin-top: var(--space-md);
+}
+
+/* Draft compact target mode adjustments — never block board clicks */
+#app[data-draft-mode="target"] #overlay-draft {
+  align-items: flex-start;
+  justify-content: center;
+  background: transparent;
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+  pointer-events: none;
+}
+
+#app[data-draft-mode="target"] .draft-container {
+  pointer-events: auto;
+  background: rgba(19, 21, 25, 0.94);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+  box-shadow: 0 14px 40px rgba(0, 0, 0, 0.6), 0 0 0 1px rgba(212, 175, 90, 0.25);
+}
+
+#app[data-draft-mode="target"] .draft-target-actions .primary-btn,
+#app[data-draft-mode="target"] .draft-target-actions .secondary-btn {
+  flex: 1 1 auto;
+  padding: var(--space-sm) var(--space-md);
+  font-size: 0.85rem;
+}
+
+/* Draft cards hover / active on non-touch */
+@media (hover: hover) {
+  .draft-card:hover {
+    border-color: var(--accent-gold-dim);
+    box-shadow: var(--shadow-gold);
+    transform: translateY(-1px);
+  }
+}
+
+/* Selection glow pulse for active draft target */
+@keyframes target-pulse {
+  0%, 100% { opacity: 0.6; }
+  50% { opacity: 1; }
+}
+
+.square.draft-target-candidate {
+  cursor: pointer;
+  animation: target-pulse 1.2s ease-in-out infinite;
+}
+
+.square.draft-target-candidate::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border: 2px solid var(--accent-gold);
+  box-shadow: inset 0 0 12px rgba(212, 175, 90, 0.25);
+  pointer-events: none;
+}
+
+.piece.draft-target-candidate .piece-inner {
+  box-shadow:
+    inset 0 -3px 6px rgba(0, 0, 0, 0.3),
+    0 0 0 3px var(--accent-gold-bright),
+    0 0 22px rgba(212, 175, 90, 0.6);
+  animation: target-pulse 1.2s ease-in-out infinite;
+}
+
+/* Reconnecting spinner color */
+#overlay-reconnecting .spinner {
+  border-top-color: var(--accent-gold);
+}

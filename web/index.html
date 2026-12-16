@@ -1,0 +1,203 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no" />
+  <title>Damas</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=JetBrains+Mono:wght@400;500;600&family=Syne:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <script src="https://telegram.org/js/telegram-web-app.js"></script>
+  <link rel="stylesheet" href="./css/tokens.css" />
+  <link rel="stylesheet" href="./css/layout.css" />
+  <link rel="stylesheet" href="./css/board.css" />
+  <link rel="stylesheet" href="./css/overlays.css" />
+</head>
+<body>
+  <main id="app" data-screen="lobby" data-overlay="none" data-lobby-view="menu" data-draft-mode="pick">
+    <header class="app-header">
+      <h1 class="brand font-serif-editorial">Damas</h1>
+      <p class="brand-sub font-condensed">Mini App</p>
+    </header>
+
+    <section class="screen" data-screen-id="lobby">
+      <div class="lobby-menu">
+        <h2 class="lobby-title font-serif-editorial">Nova partida</h2>
+
+        <div class="mode-selector" role="group" aria-label="Modo de jogo">
+          <button type="button" class="mode-btn font-condensed" data-mode="classic" aria-pressed="true">Clássico</button>
+          <button type="button" class="mode-btn font-condensed" data-mode="dynamic" aria-pressed="false">Dinâmico</button>
+        </div>
+
+        <div class="rules-row">
+          <label class="rules-label font-condensed">Regras</label>
+          <div class="rules-options" role="group" aria-label="Regras">
+            <button type="button" class="rules-btn font-condensed" data-ruleset="brazilian" aria-pressed="true">Brasileiras</button>
+            <button type="button" class="rules-btn font-condensed" data-ruleset="international" aria-pressed="false">Internacionais</button>
+          </div>
+        </div>
+
+        <div class="rules-row">
+          <label class="rules-label font-condensed">Sopro</label>
+          <button type="button" class="toggle-btn font-condensed" data-toggle="huffing" aria-pressed="false">Desativado</button>
+        </div>
+
+        <div class="lobby-actions">
+          <button type="button" id="btn-create" class="primary-btn font-condensed">Criar Sala</button>
+          <button type="button" id="btn-quick" class="secondary-btn font-condensed">Partida Rápida</button>
+        </div>
+
+        <div class="join-box">
+          <label class="join-label font-condensed">Entrar com código</label>
+          <div class="join-input-row">
+            <input id="join-code" type="text" inputmode="text" maxlength="6" autocomplete="off" class="join-input font-mono-tabular" placeholder="ABC123" />
+            <button type="button" id="btn-join" class="primary-btn font-condensed">Entrar</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="lobby-waiting">
+        <div class="waiting-card">
+          <h2 class="waiting-title font-serif-editorial">Sala criada</h2>
+          <p class="waiting-sub font-condensed">Aguardando oponente</p>
+          <div class="room-code-display">
+            <span id="waiting-code" class="room-code font-mono-tabular">------</span>
+            <button type="button" id="btn-copy-code" class="icon-btn font-condensed" aria-label="Copiar código">Copiar</button>
+          </div>
+          <button type="button" id="btn-share-telegram" class="secondary-btn font-condensed">Convidar no Telegram</button>
+          <button type="button" id="btn-cancel-waiting" class="text-btn font-condensed">Voltar ao menu</button>
+        </div>
+      </div>
+
+      <div class="lobby-queue">
+        <div class="waiting-card">
+          <h2 class="waiting-title font-serif-editorial">Partida Rápida</h2>
+          <p class="waiting-sub font-condensed">Buscando oponente compatível…</p>
+          <div class="queue-mode font-condensed" id="queue-mode-label">Clássico</div>
+          <div class="spinner" aria-hidden="true"></div>
+          <button type="button" id="btn-cancel-queue" class="text-btn font-condensed">Cancelar busca</button>
+        </div>
+      </div>
+    </section>
+
+    <section class="screen" data-screen-id="match">
+      <div class="match-layout">
+        <div class="player-bar player-top" id="bar-opponent">
+          <div class="player-info">
+            <span class="player-name font-condensed" id="opponent-name">Oponente</span>
+            <span class="connection-badge font-condensed" id="opponent-connection">●</span>
+          </div>
+          <div class="player-meta">
+            <span class="player-clock font-mono-tabular" id="clock-opponent">--:--</span>
+            <span class="momentum-track" id="momentum-opponent" aria-label="Ímpeto">
+              <span class="momentum-dot"></span>
+              <span class="momentum-dot"></span>
+              <span class="momentum-dot"></span>
+            </span>
+            <span class="buff-badges" id="buffs-opponent"></span>
+          </div>
+        </div>
+
+        <div class="board-stage">
+          <div class="capture-notice font-condensed" id="capture-notice" role="status" aria-live="polite" data-active="false"></div>
+          <div class="board-wrap">
+            <div class="coordinates files-top" id="files-top"></div>
+            <div class="coordinates ranks-left" id="ranks-left"></div>
+            <div class="board" id="board" role="grid" aria-label="Tabuleiro de damas">
+              <div class="squares-layer" id="squares-layer"></div>
+              <div class="pieces-layer" id="pieces-layer"></div>
+              <div class="highlights-layer" id="highlights-layer"></div>
+            </div>
+            <div class="coordinates ranks-right" id="ranks-right"></div>
+            <div class="coordinates files-bottom" id="files-bottom"></div>
+          </div>
+        </div>
+
+        <div class="player-bar player-bottom" id="bar-self">
+          <div class="player-info">
+            <span class="player-name font-condensed" id="self-name">Você</span>
+            <span class="connection-badge font-condensed" id="self-connection">●</span>
+          </div>
+          <div class="player-meta">
+            <span class="player-clock font-mono-tabular" id="clock-self">--:--</span>
+            <span class="momentum-track" id="momentum-self" aria-label="Ímpeto">
+              <span class="momentum-dot"></span>
+              <span class="momentum-dot"></span>
+              <span class="momentum-dot"></span>
+            </span>
+            <span class="buff-badges" id="buffs-self"></span>
+          </div>
+        </div>
+
+        <div class="match-footer">
+          <div class="footer-left">
+            <span class="mode-badge font-condensed" id="match-mode">Clássico</span>
+            <span class="room-code-mini font-mono-tabular" id="match-code">------</span>
+          </div>
+          <div class="footer-center">
+            <span class="turn-indicator font-condensed" id="turn-indicator">Sua vez</span>
+          </div>
+          <div class="footer-right">
+            <button type="button" id="btn-resign" class="danger-btn font-condensed">Desistir</button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="screen" data-screen-id="result">
+      <div class="result-card">
+        <h2 class="result-title font-serif-editorial" id="result-title">Vitória</h2>
+        <p class="result-reason font-condensed" id="result-reason">Todas as peças capturadas</p>
+        <div class="result-stats">
+          <div class="stat-row">
+            <span class="stat-label font-condensed">Você</span>
+            <span class="stat-clock font-mono-tabular" id="result-clock-self">--:--</span>
+          </div>
+          <div class="stat-row">
+            <span class="stat-label font-condensed">Oponente</span>
+            <span class="stat-clock font-mono-tabular" id="result-clock-opponent">--:--</span>
+          </div>
+          <div class="stat-row">
+            <span class="stat-label font-condensed">Lances</span>
+            <span class="stat-value font-mono-tabular" id="result-move-count">0</span>
+          </div>
+        </div>
+        <div class="result-actions">
+          <button type="button" id="btn-lobby" class="secondary-btn font-condensed">Voltar ao Lobby</button>
+          <button type="button" id="btn-new-quick" class="primary-btn font-condensed">Nova Partida Rápida</button>
+        </div>
+      </div>
+    </section>
+
+    <div class="overlay" id="overlay-reconnecting" data-overlay-id="reconnecting">
+      <div class="overlay-card reconnecting-card">
+        <h3 class="overlay-title font-serif-editorial">Conexão perdida</h3>
+        <p class="overlay-sub font-condensed">Tentando reconectar…</p>
+        <div class="spinner" aria-hidden="true"></div>
+        <button type="button" id="btn-reconnect-now" class="secondary-btn font-condensed">Tentar agora</button>
+      </div>
+    </div>
+
+    <div class="overlay" id="overlay-draft" data-overlay-id="draft">
+      <div class="draft-container">
+        <div class="draft-header">
+          <h3 class="draft-title font-serif-editorial">Escolha um buff</h3>
+          <span class="draft-timer font-mono-tabular" id="draft-timer">10.0</span>
+        </div>
+        <p class="draft-sub font-condensed" id="draft-sub">Sua vez de escolher</p>
+        <div class="draft-cards" id="draft-cards"></div>
+        <div class="draft-target-actions">
+          <button type="button" id="btn-draft-back" class="secondary-btn font-condensed">Voltar às cartas</button>
+          <button type="button" id="btn-draft-auto" class="primary-btn font-condensed">Usar alvo automático</button>
+        </div>
+      </div>
+    </div>
+
+    <div class="toast" id="toast" role="status" aria-live="polite">
+      <span class="toast-message font-condensed" id="toast-message"></span>
+    </div>
+  </main>
+
+  <script type="module" src="./js/main.js"></script>
+</body>
+</html>
