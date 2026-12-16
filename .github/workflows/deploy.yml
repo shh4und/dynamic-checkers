@@ -1,0 +1,37 @@
+name: Build and Deploy
+
+on:
+  push:
+    branches:
+      - main
+    paths-ignore:
+      - 'README.md'
+      - 'docs/**'
+  workflow_dispatch:
+
+jobs:
+  # =========================================================================
+  # DEPLOY DO DAMAS TMA (Executa no Runner nativo dentro da Orange Pi)
+  # =========================================================================
+  deploy-damas:
+    runs-on: self-hosted
+
+    steps:
+      - name: Deploy Damas TMA on Orange Pi
+        run: |
+          set -e
+          cd ~/damas-tma
+
+          # 1. Sincroniza a branch atual com o repositório remoto
+          git fetch origin ${{ github.ref_name }}
+          git checkout ${{ github.ref_name }}
+          git reset --hard origin/${{ github.ref_name }}
+
+          # 2. Reconstrói o container Go com cache de camadas e recarrega o serviço
+          docker compose -f docker-compose.yml build damas-tma
+          docker compose -f docker-compose.yml up -d damas-tma
+
+          # 3. Valida se o container está saudável e ativo
+          sleep 3
+          docker compose -f docker-compose.yml ps damas-tma
+          echo "Damas TMA atualizado e em execução na Orange Pi!"
