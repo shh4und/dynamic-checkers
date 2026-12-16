@@ -1,0 +1,10 @@
+.git
+.github
+.alethe
+.codegraph
+.env
+backend/data
+**/*.db
+**/*.db-wal
+**/*.db-shm
+*.log

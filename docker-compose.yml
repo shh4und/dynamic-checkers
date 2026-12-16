@@ -1,0 +1,21 @@
+services:
+  damas-tma:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: damas-tma
+    restart: unless-stopped
+    env_file:
+      - .env
+    environment:
+      LISTEN_ADDR: ":8080"
+      STATIC_DIR: "/app/web"
+      DB_PATH: "/data/damas-tma.db"
+      DEV_MODE: "false"
+    ports:
+      - "127.0.0.1:${DAMAS_PORT:-8050}:8080"
+    volumes:
+      - damas_data:/data
+
+volumes:
+  damas_data:
