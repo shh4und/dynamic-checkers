@@ -2,7 +2,7 @@ services:
   damas-tma:
     build:
       context: .
-      dockerfile: Dockerfile
+      dockerfile: ${DOCKERFILE:-Dockerfile.runtime}
     container_name: damas-tma
     restart: unless-stopped
     env_file:
@@ -15,7 +15,4 @@ services:
     ports:
       - "127.0.0.1:${DAMAS_PORT:-8050}:8080"
     volumes:
-      - damas_data:/data
-
-volumes:
-  damas_data:
+      - ./data:/data

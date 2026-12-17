@@ -1,0 +1,28 @@
+# syntax=docker/dockerfile:1
+
+FROM alpine:3.21
+
+RUN apk add --no-cache ca-certificates tzdata \
+    && addgroup -g 1000 -S app \
+    && adduser -u 1000 -S -G app app \
+    && mkdir -p /app /data \
+    && chown -R app:app /app /data
+
+WORKDIR /app
+COPY --chown=app:app damas-server /app/damas-server
+COPY --chown=app:app web/ /app/web/
+
+USER app
+
+ENV LISTEN_ADDR=":8080" \
+    STATIC_DIR="/app/web" \
+    DB_PATH="/data/damas-tma.db" \
+    GAME_TZ="America/Sao_Paulo" \
+    DEV_MODE="false"
+
+EXPOSE 8080
+
+HEALTHCHECK --interval=30s --timeout=3s --start-period=5s --retries=3 \
+  CMD wget -qO- http://127.0.0.1:8080/healthz >/dev/null || exit 1
+
+ENTRYPOINT ["/app/damas-server"]

@@ -10,28 +10,97 @@ on:
   workflow_dispatch:
 
 jobs:
-  # =========================================================================
-  # DEPLOY DO DAMAS TMA (Executa no Runner nativo dentro da Orange Pi)
-  # =========================================================================
-  deploy-damas:
-    runs-on: self-hosted
+  build-and-deploy:
+    runs-on: ubuntu-latest
+    environment: dynamiccheckers
 
     steps:
-      - name: Deploy Damas TMA on Orange Pi
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Go
+        uses: actions/setup-go@v5
+        with:
+          go-version-file: backend/go.mod
+          cache-dependency-path: backend/go.sum
+
+      - name: Validate backend and frontend
         run: |
           set -e
-          cd ~/damas-tma
+          cd backend
+          go vet ./...
+          go test -race ./...
+          cd ..
+          node --check web/js/main.js
+          node --check web/js/renderer.js
+          node --check web/js/state.js
+          node --check web/js/ws-client.js
 
-          # 1. Sincroniza a branch atual com o repositório remoto
-          git fetch origin ${{ github.ref_name }}
-          git checkout ${{ github.ref_name }}
-          git reset --hard origin/${{ github.ref_name }}
+      - name: Cross-compile Go binary for ARM64 (Orange Pi)
+        run: |
+          set -e
+          mkdir -p dist
+          cd backend
+          CGO_ENABLED=0 GOOS=linux GOARCH=arm64 go build -trimpath -ldflags="-s -w" -o ../dist/damas-server ./cmd/server
+          chmod +x ../dist/damas-server
 
-          # 2. Reconstrói o container Go com cache de camadas e recarrega o serviço
-          docker compose -f docker-compose.yml build damas-tma
-          docker compose -f docker-compose.yml up -d damas-tma
+      - name: Configure SSH
+        env:
+          SSH_PRIVATE_KEY: ${{ secrets.SSH_PRIVATE_KEY }}
+          VM_HOST: ${{ secrets.VM_HOST }}
+          VM_PORT: ${{ secrets.VM_PORT }}
+        run: |
+          set -e
+          mkdir -p ~/.ssh
+          chmod 700 ~/.ssh
+          printf '%s\n' "$SSH_PRIVATE_KEY" > ~/.ssh/id_deploy
+          chmod 600 ~/.ssh/id_deploy
+          PORT="${VM_PORT:-22}"
+          ssh-keyscan -p "$PORT" -H "$VM_HOST" >> ~/.ssh/known_hosts
 
-          # 3. Valida se o container está saudável e ativo
-          sleep 3
-          docker compose -f docker-compose.yml ps damas-tma
-          echo "Damas TMA atualizado e em execução na Orange Pi!"
+      - name: Sync release artifacts to Orange Pi
+        env:
+          VM_HOST: ${{ secrets.VM_HOST }}
+          VM_USER: ${{ secrets.VM_USER }}
+          VM_PORT: ${{ secrets.VM_PORT }}
+        run: |
+          set -e
+          PORT="${VM_PORT:-22}"
+          SSH_CMD="ssh -i ~/.ssh/id_deploy -p $PORT -o StrictHostKeyChecking=yes"
+
+          $SSH_CMD "$VM_USER@$VM_HOST" "mkdir -p ~/dynamic-checkers/data ~/dynamic-checkers/web"
+
+          rsync -az -e "$SSH_CMD" \
+            dist/damas-server \
+            Dockerfile.runtime \
+            docker-compose.yml \
+            .env.example \
+            "$VM_USER@$VM_HOST:~/dynamic-checkers/"
+
+          rsync -az --delete -e "$SSH_CMD" \
+            web/ \
+            "$VM_USER@$VM_HOST:~/dynamic-checkers/web/"
+
+      - name: Rebuild and restart container on Orange Pi
+        env:
+          VM_HOST: ${{ secrets.VM_HOST }}
+          VM_USER: ${{ secrets.VM_USER }}
+          VM_PORT: ${{ secrets.VM_PORT }}
+        run: |
+          set -e
+          PORT="${VM_PORT:-22}"
+          ssh -i ~/.ssh/id_deploy -p "$PORT" -o StrictHostKeyChecking=yes "$VM_USER@$VM_HOST" <<'EOF'
+            set -e
+            cd ~/dynamic-checkers
+
+            if [ ! -f .env ]; then
+              echo "ERRO: ~/dynamic-checkers/.env não encontrado. Crie a partir de .env.example com o BOT_TK."
+              exit 1
+            fi
+
+            docker compose -f docker-compose.yml up -d --build damas-tma
+
+            sleep 3
+            docker compose -f docker-compose.yml ps damas-tma
+            curl -fsS http://127.0.0.1:8050/healthz && echo " - Damas TMA saudável na Orange Pi!"
+          EOF
