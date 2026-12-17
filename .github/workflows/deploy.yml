@@ -47,16 +47,12 @@ jobs:
       - name: Configure SSH
         env:
           SSH_PRIVATE_KEY: ${{ secrets.SSH_PRIVATE_KEY }}
-          VM_HOST: ${{ secrets.VM_HOST }}
-          VM_PORT: ${{ secrets.VM_PORT }}
         run: |
           set -e
           mkdir -p ~/.ssh
           chmod 700 ~/.ssh
           printf '%s\n' "$SSH_PRIVATE_KEY" > ~/.ssh/id_deploy
           chmod 600 ~/.ssh/id_deploy
-          PORT="${VM_PORT:-22}"
-          ssh-keyscan -p "$PORT" -H "$VM_HOST" >> ~/.ssh/known_hosts
 
       - name: Sync release artifacts to Orange Pi
         env:
@@ -66,7 +62,7 @@ jobs:
         run: |
           set -e
           PORT="${VM_PORT:-22}"
-          SSH_CMD="ssh -i ~/.ssh/id_deploy -p $PORT -o StrictHostKeyChecking=yes"
+          SSH_CMD="ssh -i ~/.ssh/id_deploy -p $PORT -o StrictHostKeyChecking=accept-new -o ConnectTimeout=15"
 
           $SSH_CMD "$VM_USER@$VM_HOST" "mkdir -p ~/dynamic-checkers/data ~/dynamic-checkers/web"
 
@@ -89,7 +85,7 @@ jobs:
         run: |
           set -e
           PORT="${VM_PORT:-22}"
-          ssh -i ~/.ssh/id_deploy -p "$PORT" -o StrictHostKeyChecking=yes "$VM_USER@$VM_HOST" <<'EOF'
+          ssh -i ~/.ssh/id_deploy -p "$PORT" -o StrictHostKeyChecking=accept-new -o ConnectTimeout=15 "$VM_USER@$VM_HOST" <<'EOF'
             set -e
             cd ~/dynamic-checkers
 
